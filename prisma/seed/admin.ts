@@ -6,9 +6,11 @@ const prisma = new PrismaClient();
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "123456";
 const BCRYPT_ROUNDS = 10;
+const PASSWORD_FIELD_NAME = "passwordHash";
 
 async function main() {
   console.log("[seed:admin] Iniciando seed do admin...");
+  console.log(`[seed:admin] Campo de senha utilizado: ${PASSWORD_FIELD_NAME}`);
 
   await prisma.$connect();
 
