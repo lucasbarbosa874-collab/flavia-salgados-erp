@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPERVISOR
+  ATTENDANT
+}
+
+enum CashSessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum CashMovementType {
+  ENTRY
+  WITHDRAW
+  EXPENSE
+  ADJUSTMENT
+}
+
+enum PaymentMethod {
+  CASH
+  PIX
+  CREDIT_CARD
+  DEBIT_CARD
+  IFOOD
+}
+
+enum FinanceEntryType {
+  IN
+  OUT
+}
+
+enum ExpenseCategory {
+  INGREDIENTS
+  DELIVERY
+  GAS
+  SUPPLIES
+  MAINTENANCE
+  OTHER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+
+  cashSessionsOpened    CashSession[]  @relation("CashSessionOpenedBy")
+  cashSessionsClosed    CashSession[]  @relation("CashSessionClosedBy")
+  cashMovementsCreated  CashMovement[] @relation("CashMovementCreatedBy")
+  financeEntriesCreated FinanceEntry[] @relation("FinanceEntryCreatedBy")
+  expensesCreated       Expense[]      @relation("ExpenseCreatedBy")
+  cashClosingsCreated   CashClosing[]  @relation("CashClosingCreatedBy")
+}
+
+model CashSession {
+  id            String            @id @default(cuid())
+  status        CashSessionStatus @default(OPEN)
+  initialAmount Int
+  openedAt      DateTime          @default(now())
+  closedAt      DateTime?
+
+  openedById String
+  closedById String?
+
+  openedBy User  @relation("CashSessionOpenedBy", fields: [openedById], references: [id])
+  closedBy User? @relation("CashSessionClosedBy", fields: [closedById], references: [id])
+
+  cashMovements  CashMovement[]
+  orderPayments  OrderPayment[]
+  expenses       Expense[]
+  financeEntries FinanceEntry[]
+  cashClosing    CashClosing?
+
+  @@index([status])
+  @@index([openedAt])
+}
+
+model CashMovement {
+  id        String           @id @default(cuid())
+  sessionId String
+  type      CashMovementType
+  amount    Int
+  note      String?
+  createdAt DateTime         @default(now())
+
+  createdById String
+  session     CashSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation("CashMovementCreatedBy", fields: [createdById], references: [id])
+
+  @@index([sessionId, createdAt])
+}
+
+model OrderPayment {
+  id        String        @id @default(cuid())
+  sessionId String
+  method    PaymentMethod
+  amount    Int
+  received  Boolean       @default(true)
+  note      String?
+  createdAt DateTime      @default(now())
+
+  session CashSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@index([method, received])
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  sessionId   String
+  category    ExpenseCategory
+  amount      Int
+  description String?
+  createdAt   DateTime        @default(now())
+
+  createdById String
+  session     CashSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+
+  @@index([sessionId, createdAt])
+}
+
+model CashClosing {
+  id           String   @id @default(cuid())
+  sessionId    String   @unique
+  countedCash  Int
+  expectedCash Int
+  difference   Int
+  totalPix     Int
+  totalCard    Int
+  totalIfood   Int
+  createdAt    DateTime @default(now())
+
+  createdById String
+  session     CashSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation("CashClosingCreatedBy", fields: [createdById], references: [id])
+}
+
+model FinanceEntry {
+  id          String           @id @default(cuid())
+  sessionId   String
+  type        FinanceEntryType
+  amount      Int
+  description String?
+  createdAt   DateTime         @default(now())
+
+  createdById String
+  session     CashSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation("FinanceEntryCreatedBy", fields: [createdById], references: [id])
+
+  @@index([sessionId, createdAt])
+}
